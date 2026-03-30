@@ -16,7 +16,8 @@ class MorePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isAdmin = Provider.of<AuthProvider>(context).isAdmin;
+    final authProvider = Provider.of<AuthProvider>(context);
+    final isAdmin = authProvider.isAdmin;
 
     return Scaffold(
       backgroundColor: AppTheme.surface,
@@ -42,19 +43,20 @@ class MorePage extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16.0),
         children: [
-          ListTile(
-            leading: const Icon(Icons.people),
-            title: const Text('Suppliers'),
-            trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-            onTap: () {
-              Navigator.of(
-                context,
-              ).push(MaterialPageRoute(builder: (_) => const SuppliersPage()));
-            },
-          ),
+          if (isAdmin)
+            ListTile(
+              leading: const Icon(Icons.people),
+              title: const Text('Suppliers'),
+              trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+              onTap: () {
+                Navigator.of(
+                  context,
+                ).push(MaterialPageRoute(builder: (_) => const SuppliersPage()));
+              },
+            ),
           ListTile(
             leading: const Icon(Icons.admin_panel_settings),
-            title: const Text('Maintenance Reports'),
+            title: Text(isAdmin ? 'Maintenance Reports' : 'My Maintenance Reports'),
             trailing: const Icon(Icons.arrow_forward_ios, size: 16),
             onTap: () {
               Navigator.of(context).push(
@@ -64,37 +66,37 @@ class MorePage extends StatelessWidget {
               );
             },
           ),
-          ListTile(
-            leading: const Icon(Icons.local_shipping),
-            title: const Text('Receiving'),
-            trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-            onTap: () {
-              Navigator.of(
-                context,
-              ).push(MaterialPageRoute(builder: (_) => const ReceivingPage()));
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.inventory_2),
-            title: const Text('Item Overview'),
-            trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const ItemOverviewPage()),
-              );
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.analytics),
-            title: const Text('System Reports'),
-            trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-            onTap: () {
-              Navigator.of(
-                context,
-              ).push(MaterialPageRoute(builder: (_) => const ReportsPage()));
-            },
-          ),
-          if (isAdmin)
+          if (isAdmin) ...[
+            ListTile(
+              leading: const Icon(Icons.local_shipping),
+              title: const Text('Receiving'),
+              trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+              onTap: () {
+                Navigator.of(
+                  context,
+                ).push(MaterialPageRoute(builder: (_) => const ReceivingPage()));
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.inventory_2),
+              title: const Text('Item Overview'),
+              trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const ItemOverviewPage()),
+                );
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.analytics),
+              title: const Text('System Reports'),
+              trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+              onTap: () {
+                Navigator.of(
+                  context,
+                ).push(MaterialPageRoute(builder: (_) => const ReportsPage()));
+              },
+            ),
             ListTile(
               leading: const Icon(Icons.manage_accounts),
               title: const Text('User Management'),
@@ -105,6 +107,7 @@ class MorePage extends StatelessWidget {
                 ).push(MaterialPageRoute(builder: (_) => const UsersPage()));
               },
             ),
+          ],
           ListTile(
             leading: const Icon(Icons.settings),
             title: const Text('Settings'),

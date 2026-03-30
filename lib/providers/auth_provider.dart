@@ -11,6 +11,7 @@ class AuthProvider with ChangeNotifier {
   User? get currentUser => _currentUser;
   bool get isAuthenticated => _currentUser != null;
   bool get isAdmin => _currentUser?.isAdmin ?? false;
+  bool get isStudent => _currentUser?.isStudent ?? false;
   bool get isLoading => _isLoading;
 
   AuthProvider() {
@@ -46,7 +47,7 @@ class AuthProvider with ChangeNotifier {
       }
       return 'Invalid username or password';
     } catch (e) {
-      return 'Login failed: \$e';
+      return 'Login failed: $e';
     }
   }
 
@@ -64,7 +65,7 @@ class AuthProvider with ChangeNotifier {
       await _dbHelper.registerUser(username, email, password);
       return null; // Success
     } catch (e) {
-      return 'Registration failed: \$e';
+      return 'Registration failed: $e';
     }
   }
 

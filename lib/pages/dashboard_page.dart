@@ -9,6 +9,8 @@ import '../data/database_helper.dart';
 import 'products_page.dart';
 import 'inventory_page.dart';
 import 'maintenance_page.dart';
+import 'maintenance_reports_page.dart';
+import 'add_maintenance_report_page.dart';
 
 class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key});
@@ -44,7 +46,7 @@ class _DashboardPageState extends State<DashboardPage> {
     setState(() => _isLoading = true);
 
     _totalProducts = await _dbHelper.getProductCount();
-    _totalInventory = await _dbHelper.getInventoryItemCount(); // More appropriate for clicking to list
+    _totalInventory = await _dbHelper.getInventoryItemCount();
     final pendingReports = await _dbHelper.getPendingReportCount();
     final pendingTasks = await _dbHelper.getPendingTaskCount();
     _pendingMaintenance = pendingReports + pendingTasks;
@@ -59,8 +61,11 @@ class _DashboardPageState extends State<DashboardPage> {
 
   @override
   Widget build(BuildContext context) {
-    final username =
-        Provider.of<AuthProvider>(context).currentUser?.username ?? 'Guest';
+    final authProvider = Provider.of<AuthProvider>(context);
+    final user = authProvider.currentUser;
+    final username = user?.username ?? 'Guest';
+    final isAdmin = authProvider.isAdmin;
+    final isStudent = authProvider.isStudent;
 
     return Scaffold(
       backgroundColor: AppTheme.surface,
@@ -71,7 +76,7 @@ class _DashboardPageState extends State<DashboardPage> {
             icon: const Icon(Icons.refresh),
             onPressed: _loadDashboardData,
           ),
-          if (_pendingMaintenance > 0)
+          if (isAdmin && _pendingMaintenance > 0)
             Stack(
               children: [
                 IconButton(
@@ -119,158 +124,222 @@ class _DashboardPageState extends State<DashboardPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Welcome, $username 👋',
+                      'Welcome, $username${isStudent ? " (Student)" : ""} 👋',
                       style: Theme.of(context).textTheme.headlineMedium,
                     ),
                     const SizedBox(height: 24),
 
-                    // Summary Cards
-                    StatCard(
-                      title: 'Total Products',
-                      value: _totalProducts.toString(),
-                      icon: Icons.shopping_bag,
-                      color: AppTheme.primaryGreen,
-                      onTap: () async {
-                        await Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (context) => const ProductsPage(),
-                          ),
-                        );
-                        _loadDashboardData();
-                      },
-                    ),
-                    StatCard(
-                      title: 'Inventory Items',
-                      value: _totalInventory.toString(),
-                      icon: Icons.inventory_2,
-                      color: AppTheme.info,
-                      onTap: () async {
-                        await Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (context) => const InventoryPage(),
-                          ),
-                        );
-                        _loadDashboardData();
-                      },
-                    ),
-                    StatCard(
-                      title: 'Pending Maintenance',
-                      value: _pendingMaintenance.toString(),
-                      icon: Icons.build,
-                      color: AppTheme.warning,
-                      onTap: () async {
-                        await Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (context) => const MaintenancePage(),
-                          ),
-                        );
-                        _loadDashboardData();
-                      },
-                    ),
+                    // ── Student Dashboard ──
+                    if (isStudent) ...[
+                      // Report an Issue card
+                      StatCard(
+                        title: 'Report an Issue',
+                        value: 'Add New',
+                        icon: Icons.warning_amber_rounded,
+                        color: AppTheme.warning,
+                        onTap: () async {
+                          final result = await Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (context) =>
+                                  const AddMaintenanceReportPage(),
+                            ),
+                          );
+                          if (result == true) _loadDashboardData();
+                        },
+                      ),
 
-                    const SizedBox(height: 24),
+                      const SizedBox(height: 24),
 
-                    // Recent Products
-                    Text(
-                      'Recent Products',
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                    const SizedBox(height: 12),
-                    Card(
-                      elevation: 0,
-                      margin: EdgeInsets.zero,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-                        side: BorderSide(
-                          color: AppTheme.divider.withOpacity(0.5),
+                      // General Overview
+                      Text(
+                        'General Overview',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      const SizedBox(height: 12),
+                      Card(
+                        elevation: 0,
+                        margin: EdgeInsets.zero,
+                        shape: RoundedRectangleBorder(
+                          borderRadius:
+                              BorderRadius.circular(AppTheme.radiusMd),
+                          side: BorderSide(
+                            color: AppTheme.divider.withOpacity(0.5),
+                          ),
+                        ),
+                        child: ListView(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          children: [
+                            _buildOverviewRow(
+                              'Latest Report',
+                              _latestReport?['issue'] ?? 'No reports yet',
+                              _latestReport?['username'] ?? 'System',
+                            ),
+                            const Divider(height: 1),
+                            _buildOverviewRow(
+                              'Last Update',
+                              'System Refreshed',
+                              _lastUpdate,
+                            ),
+                          ],
                         ),
                       ),
-                      child: _recentProducts.isEmpty
-                          ? const Padding(
-                              padding: EdgeInsets.all(32.0),
-                              child: Center(
-                                child: Text('No recent products found.'),
-                              ),
-                            )
-                          : ListView.separated(
-                              shrinkWrap: true,
-                              physics: const NeverScrollableScrollPhysics(),
-                              itemCount: _recentProducts.length,
-                              separatorBuilder: (_, __) =>
-                                  const Divider(height: 1),
-                              itemBuilder: (context, index) {
-                                final product = _recentProducts[index];
-                                return ListTile(
-                                  title: Text(
-                                    product['product_name'] ?? 'Unknown',
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                  subtitle: Text('Qty: ${product["quantity"]}'),
-                                  trailing: Text(
-                                    '${AppConstants.currency}${(product["price"] as num).toStringAsFixed(2)}',
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w600,
-                                      color: AppTheme.primaryGreen,
-                                    ),
-                                  ),
-                                );
-                              },
+                    ],
+
+                    // ── Admin Dashboard ──
+                    if (isAdmin) ...[
+                      // Summary Cards
+                      StatCard(
+                        title: 'Total Products',
+                        value: _totalProducts.toString(),
+                        icon: Icons.shopping_bag,
+                        color: AppTheme.primaryGreen,
+                        onTap: () async {
+                          await Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (context) => const ProductsPage(),
                             ),
-                    ),
+                          );
+                          _loadDashboardData();
+                        },
+                      ),
+                      StatCard(
+                        title: 'Inventory Items',
+                        value: _totalInventory.toString(),
+                        icon: Icons.inventory_2,
+                        color: AppTheme.info,
+                        onTap: () async {
+                          await Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (context) => const InventoryPage(),
+                            ),
+                          );
+                          _loadDashboardData();
+                        },
+                      ),
+                      StatCard(
+                        title: 'Pending Maintenance',
+                        value: _pendingMaintenance.toString(),
+                        icon: Icons.build,
+                        color: AppTheme.warning,
+                        onTap: () async {
+                          await Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (context) => const MaintenancePage(),
+                            ),
+                          );
+                          _loadDashboardData();
+                        },
+                      ),
+
+                      const SizedBox(height: 24),
+
+                      // Recent Products
+                      Text(
+                        'Recent Products',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      const SizedBox(height: 12),
+                      Card(
+                        elevation: 0,
+                        margin: EdgeInsets.zero,
+                        shape: RoundedRectangleBorder(
+                          borderRadius:
+                              BorderRadius.circular(AppTheme.radiusMd),
+                          side: BorderSide(
+                            color: AppTheme.divider.withOpacity(0.5),
+                          ),
+                        ),
+                        child: _recentProducts.isEmpty
+                            ? const Padding(
+                                padding: EdgeInsets.all(32.0),
+                                child: Center(
+                                  child: Text('No recent products found.'),
+                                ),
+                              )
+                            : ListView.separated(
+                                shrinkWrap: true,
+                                physics: const NeverScrollableScrollPhysics(),
+                                itemCount: _recentProducts.length,
+                                separatorBuilder: (_, __) =>
+                                    const Divider(height: 1),
+                                itemBuilder: (context, index) {
+                                  final product = _recentProducts[index];
+                                  return ListTile(
+                                    title: Text(
+                                      product['product_name'] ?? 'Unknown',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                    subtitle:
+                                        Text('Qty: ${product["quantity"]}'),
+                                    trailing: Text(
+                                      '${AppConstants.currency}${(product["price"] as num).toStringAsFixed(2)}',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        color: AppTheme.primaryGreen,
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                      ),
+
+                      const SizedBox(height: 32),
+
+                      // General Overview
+                      Text(
+                        'General Overview',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      const SizedBox(height: 12),
+                      Card(
+                        elevation: 0,
+                        margin: EdgeInsets.zero,
+                        shape: RoundedRectangleBorder(
+                          borderRadius:
+                              BorderRadius.circular(AppTheme.radiusMd),
+                          side: BorderSide(
+                            color: AppTheme.divider.withOpacity(0.5),
+                          ),
+                        ),
+                        child: ListView(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          children: [
+                            _buildOverviewRow(
+                              'Latest Report',
+                              _latestReport?['issue'] ?? 'No reports yet',
+                              _latestReport?['username'] ?? '-',
+                            ),
+                            const Divider(height: 1),
+                            _buildOverviewRow(
+                              'Most Active User',
+                              _mostActiveUser != null
+                                  ? '${_mostActiveUser!["report_count"]} reports submitted'
+                                  : 'No user data yet',
+                              _mostActiveUser?['username'] ?? '-',
+                            ),
+                            const Divider(height: 1),
+                            _buildOverviewRow(
+                              'Latest Product',
+                              _latestProduct?['product_name'] ??
+                                  'No products yet',
+                              '-',
+                            ),
+                            const Divider(height: 1),
+                            _buildOverviewRow(
+                              'Last Update',
+                              'System Refreshed',
+                              _lastUpdate,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
 
                     const SizedBox(height: 32),
-
-                    // General Overview
-                    Text(
-                      'General Overview',
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                    const SizedBox(height: 12),
-                    Card(
-                      elevation: 0,
-                      margin: EdgeInsets.zero,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-                        side: BorderSide(
-                          color: AppTheme.divider.withOpacity(0.5),
-                        ),
-                      ),
-                      child: ListView(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        children: [
-                          _buildOverviewRow(
-                            'Latest Report',
-                            _latestReport?['issue'] ?? 'No reports yet',
-                            _latestReport?['username'] ?? '-',
-                          ),
-                          const Divider(height: 1),
-                          _buildOverviewRow(
-                            'Most Active User',
-                            _mostActiveUser != null
-                                ? '${_mostActiveUser!["report_count"]} reports submitted'
-                                : 'No user data yet',
-                            _mostActiveUser?['username'] ?? '-',
-                          ),
-                          const Divider(height: 1),
-                          _buildOverviewRow(
-                            'Latest Product',
-                            _latestProduct?['product_name'] ??
-                                'No products yet',
-                            '-',
-                          ),
-                          const Divider(height: 1),
-                          _buildOverviewRow(
-                            'Last Update',
-                            'System Refreshed',
-                            _lastUpdate,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 32), // Bottom padding
                   ],
                 ),
               ),

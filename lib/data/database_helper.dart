@@ -20,7 +20,43 @@ class DatabaseHelper {
     final dbPath = await getDatabasesPath();
     final path = join(dbPath, 'facilitrack.db');
 
-    return await openDatabase(path, version: 1, onCreate: _onCreate);
+    return await openDatabase(
+      path,
+      version: 2,
+      onCreate: _onCreate,
+      onUpgrade: (db, oldVersion, newVersion) async {
+        // Upgrade logic (can stay or be moved to onOpen for simpler sync)
+      },
+      onOpen: (db) async {
+        // Ensure therequested admin credentials are set every time the database opens
+        final adminPass = _hashPassword('admin');
+        final countResult = await db.query(
+          'users',
+          where: 'username = ?',
+          whereArgs: ['admin'],
+        );
+
+        if (countResult.isEmpty) {
+          await db.insert('users', {
+            'username': 'admin',
+            'email': 'superadmin@gmail.com',
+            'password': adminPass,
+            'role': 'admin',
+          });
+        } else {
+          await db.update(
+            'users',
+            {
+              'email': 'superadmin@gmail.com',
+              'password': adminPass,
+              'role': 'admin',
+            },
+            where: 'username = ?',
+            whereArgs: ['admin'],
+          );
+        }
+      },
+    );
   }
 
   Future<void> _onCreate(Database db, int version) async {
@@ -154,18 +190,18 @@ class DatabaseHelper {
     ''');
 
     // Seed default admin
-    final adminPass = _hashPassword('admin123');
+    final adminPass = _hashPassword('admin');
     await db.insert('users', {
       'username': 'admin',
-      'email': 'admin@facilitrack.com',
+      'email': 'superadmin@gmail.com',
       'password': adminPass,
       'role': 'admin',
     });
 
     // Seed mock users
     await db.insert('users', {
-      'username': 'employee1',
-      'email': 'emp1@facilitrack.com',
+      'username': 'student',
+      'email': 'student@gmail.com',
       'password': adminPass,
       'role': 'user',
     });
@@ -308,15 +344,15 @@ class DatabaseHelper {
   // ──────────── User Operations ────────────
 
   Future<Map<String, dynamic>?> authenticateUser(
-    String username,
+    String usernameOrEmail,
     String password,
   ) async {
     final db = await database;
     final hash = _hashPassword(password);
     final results = await db.query(
       'users',
-      where: 'username = ? AND password = ?',
-      whereArgs: [username, hash],
+      where: '(username = ? OR email = ?) AND password = ?',
+      whereArgs: [usernameOrEmail, usernameOrEmail, hash],
       limit: 1,
     );
     return results.isNotEmpty ? results.first : null;
@@ -625,6 +661,16 @@ class DatabaseHelper {
     return await db.query('maintenance_reports', orderBy: 'created_at DESC');
   }
 
+  Future<List<Map<String, dynamic>>> getMaintenanceReportsByUser(String username) async {
+    final db = await database;
+    return await db.query(
+      'maintenance_reports',
+      where: 'username = ?',
+      whereArgs: [username],
+      orderBy: 'created_at DESC',
+    );
+  }
+
   Future<int> getPendingReportCount() async {
     final db = await database;
     final result = await db.rawQuery(
@@ -637,6 +683,15 @@ class DatabaseHelper {
     final db = await database;
     final result = await db.rawQuery(
       "SELECT COUNT(*) as total FROM maintenance WHERE status = 'pending' OR status = 'in_progress'",
+    );
+    return result.first['total'] as int;
+  }
+
+  Future<int> getReportCountByUser(String username) async {
+    final db = await database;
+    final result = await db.rawQuery(
+      'SELECT COUNT(*) as total FROM maintenance_reports WHERE username = ?',
+      [username],
     );
     return result.first['total'] as int;
   }

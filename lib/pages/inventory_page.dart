@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../core/app_theme.dart';
 import '../data/database_helper.dart';
 import '../models/inventory_item.dart';
+import '../providers/auth_provider.dart';
 import 'inventory_form_page.dart';
 
 class InventoryPage extends StatefulWidget {
@@ -76,9 +78,11 @@ class _InventoryPageState extends State<InventoryPage> {
 
   @override
   Widget build(BuildContext context) {
+    final isAdmin = Provider.of<AuthProvider>(context).isAdmin;
+
     return Scaffold(
       backgroundColor: AppTheme.surface,
-      appBar: AppBar(title: const Text('Inventory Management')),
+      appBar: AppBar(title: const Text('Inventory Overview')),
       body: Column(
         children: [
           Padding(
@@ -150,43 +154,51 @@ class _InventoryPageState extends State<InventoryPage> {
                                 crossAxisAlignment: CrossAxisAlignment.end,
                                 children: [
                                   Text(
-                                    '${item.stock} in stock',
+                                    isAdmin
+                                        ? '${item.stock} in stock'
+                                        : (item.isOutOfStock
+                                            ? 'Out of Stock'
+                                            : (item.isLowStock
+                                                ? 'Low Stock'
+                                                : 'In Stock')),
                                     style: TextStyle(
                                       fontWeight: FontWeight.bold,
                                       color: iconColor,
                                     ),
                                   ),
-                                  Text(
-                                    'Reorder: ${item.reorderLevel}',
-                                    style: const TextStyle(
-                                      fontSize: 10,
-                                      color: AppTheme.textSecondary,
+                                  if (isAdmin)
+                                    Text(
+                                      'Reorder: ${item.reorderLevel}',
+                                      style: const TextStyle(
+                                        fontSize: 10,
+                                        color: AppTheme.textSecondary,
+                                      ),
                                     ),
-                                  ),
                                 ],
                               ),
-                              PopupMenuButton<String>(
-                                onSelected: (value) {
-                                  if (value == 'edit') {
-                                    _navigateToAddEdit(item);
-                                  } else if (value == 'delete') {
-                                    _deleteItem(item);
-                                  }
-                                },
-                                itemBuilder: (context) => [
-                                  const PopupMenuItem(
-                                    value: 'edit',
-                                    child: Text('Edit'),
-                                  ),
-                                  const PopupMenuItem(
-                                    value: 'delete',
-                                    child: Text(
-                                      'Delete',
-                                      style: TextStyle(color: AppTheme.danger),
+                              if (isAdmin)
+                                PopupMenuButton<String>(
+                                  onSelected: (value) {
+                                    if (value == 'edit') {
+                                      _navigateToAddEdit(item);
+                                    } else if (value == 'delete') {
+                                      _deleteItem(item);
+                                    }
+                                  },
+                                  itemBuilder: (context) => [
+                                    const PopupMenuItem(
+                                      value: 'edit',
+                                      child: Text('Edit'),
                                     ),
-                                  ),
-                                ],
-                              ),
+                                    const PopupMenuItem(
+                                      value: 'delete',
+                                      child: Text(
+                                        'Delete',
+                                        style: TextStyle(color: AppTheme.danger),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                             ],
                           ),
                         ),
@@ -196,10 +208,12 @@ class _InventoryPageState extends State<InventoryPage> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _navigateToAddEdit(),
-        child: const Icon(Icons.add),
-      ),
+      floatingActionButton: isAdmin
+          ? FloatingActionButton(
+              onPressed: () => _navigateToAddEdit(),
+              child: const Icon(Icons.add),
+            )
+          : null,
     );
   }
 }

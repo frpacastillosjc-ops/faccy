@@ -34,4 +34,5 @@ class User {
   }
 
   bool get isAdmin => role == 'admin';
+  bool get isStudent => role == 'user';
 }

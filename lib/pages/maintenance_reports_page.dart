@@ -25,7 +25,17 @@ class _MaintenanceReportsPageState extends State<MaintenanceReportsPage> {
 
   Future<void> _loadReports() async {
     setState(() => _isLoading = true);
-    final data = await _dbHelper.getMaintenanceReports();
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    final isAdmin = authProvider.isAdmin;
+    final username = authProvider.currentUser?.username ?? '';
+
+    List<Map<String, dynamic>> data;
+    if (isAdmin) {
+      data = await _dbHelper.getMaintenanceReports();
+    } else {
+      data = await _dbHelper.getMaintenanceReportsByUser(username);
+    }
+
     setState(() {
       _reports = data;
       _isLoading = false;

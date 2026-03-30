@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../core/app_theme.dart';
 import '../core/constants.dart';
 import '../data/database_helper.dart';
 import '../models/product.dart';
+import '../providers/auth_provider.dart';
 import 'product_form_page.dart';
 
 class ProductsPage extends StatefulWidget {
@@ -73,6 +75,8 @@ class _ProductsPageState extends State<ProductsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final isAdmin = Provider.of<AuthProvider>(context).isAdmin;
+
     return Scaffold(
       backgroundColor: AppTheme.surface,
       appBar: AppBar(
@@ -116,12 +120,6 @@ class _ProductsPageState extends State<ProductsPage> {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        Text('Qty: ${product.quantity}'),
-                      ],
-                    ),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
                         Text(
                           '${AppConstants.currency}${product.price.toStringAsFixed(2)}',
                           style: const TextStyle(
@@ -129,38 +127,46 @@ class _ProductsPageState extends State<ProductsPage> {
                             color: AppTheme.primaryGreen,
                           ),
                         ),
-                        PopupMenuButton<String>(
-                          onSelected: (value) {
-                            if (value == 'edit') {
-                              _navigateToAddEdit(product);
-                            } else if (value == 'delete') {
-                              _deleteProduct(product);
-                            }
-                          },
-                          itemBuilder: (context) => [
-                            const PopupMenuItem(
-                              value: 'edit',
-                              child: Text('Edit'),
-                            ),
-                            const PopupMenuItem(
-                              value: 'delete',
-                              child: Text(
-                                'Delete',
-                                style: TextStyle(color: AppTheme.danger),
-                              ),
-                            ),
-                          ],
-                        ),
+                        if (isAdmin) ...[
+                          const SizedBox(width: 8),
+                          Text('Qty: ${product.quantity}'),
+                        ],
                       ],
                     ),
+                    trailing: isAdmin
+                        ? PopupMenuButton<String>(
+                            onSelected: (value) {
+                              if (value == 'edit') {
+                                _navigateToAddEdit(product);
+                              } else if (value == 'delete') {
+                                _deleteProduct(product);
+                              }
+                            },
+                            itemBuilder: (context) => [
+                              const PopupMenuItem(
+                                value: 'edit',
+                                child: Text('Edit'),
+                              ),
+                              const PopupMenuItem(
+                                value: 'delete',
+                                child: Text(
+                                  'Delete',
+                                  style: TextStyle(color: AppTheme.danger),
+                                ),
+                              ),
+                            ],
+                          )
+                        : null,
                   ),
                 );
               },
             ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _navigateToAddEdit(),
-        child: const Icon(Icons.add),
-      ),
+      floatingActionButton: isAdmin
+          ? FloatingActionButton(
+              onPressed: () => _navigateToAddEdit(),
+              child: const Icon(Icons.add),
+            )
+          : null,
     );
   }
 }
